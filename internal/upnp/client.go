@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"time"
 
 	xslices "github.com/frantjc/x/slices"
@@ -91,8 +92,26 @@ func (c *Client) GetServiceIPAddress(context.Context) (net.IP, error) {
 }
 
 // GetSourceIPAddress gets the IP address of the client.
-func (c *Client) GetSourceIPAddress(context.Context) net.IP {
-	return c.goUPnPClient.GetServiceClient().LocalAddr()
+func (c *Client) GetSourceIPAddress(ctx context.Context) net.IP {
+	serviceClient := c.goUPnPClient.GetServiceClient()
+	if ip := serviceClient.LocalAddr(); ip != nil {
+		return ip
+	}
+
+	// The service was not discovered via SSDP (see WithURL), so goupnp does not
+	// know which local address reaches it. Ask the kernel: dialing UDP sends nothing.
+	port := serviceClient.Location.Port()
+	if port == "" {
+		port = "80"
+	}
+
+	conn, err := new(net.Dialer).DialContext(ctx, "udp", net.JoinHostPort(serviceClient.Location.Hostname(), port))
+	if err != nil {
+		return nil
+	}
+	defer conn.Close()
+
+	return conn.LocalAddr().(*net.UDPAddr).IP
 }
 
 type GoUPnPClient interface {
@@ -198,6 +217,47 @@ func WithAnyConnection(opts *NewClientOpts) {
 	WithIG2WANPPPConnection1(opts)
 	WithIG1WANIP1Connection1(opts)
 	WithIG1WANPPP1Connection1(opts)
+}
+
+// WithURL gets the router's device description from loc instead of
+// discovering it via SSDP, whose multicast does not reach the router from
+// every network, e.g. a Kubernetes Pod network. It looks for the same
+// connection services as WithAnyConnection.
+func WithURL(loc *url.URL) NewClientOpt {
+	return func(opts *NewClientOpts) {
+		opts.getClients = []getClients{
+			func(ctx context.Context) ([]GoUPnPClient, []error, error) {
+				rootDevice, err := goupnp.DeviceByURLCtx(ctx, loc)
+				if err != nil {
+					return nil, nil, err
+				}
+
+				errs := []error{}
+				for _, newClients := range []func(*goupnp.RootDevice, *url.URL) ([]GoUPnPClient, error){
+					fromRootDevice(internetgateway2.NewWANIPConnection2ClientsFromRootDevice),
+					fromRootDevice(internetgateway2.NewWANIPConnection1ClientsFromRootDevice),
+					fromRootDevice(internetgateway2.NewWANPPPConnection1ClientsFromRootDevice),
+				} {
+					clients, err := newClients(rootDevice, loc)
+					if err != nil {
+						errs = append(errs, err)
+						continue
+					}
+
+					return clients, errs, nil
+				}
+
+				return nil, errs, nil
+			},
+		}
+	}
+}
+
+func fromRootDevice[client GoUPnPClient](newClients func(*goupnp.RootDevice, *url.URL) ([]client, error)) func(*goupnp.RootDevice, *url.URL) ([]GoUPnPClient, error) {
+	return func(rootDevice *goupnp.RootDevice, loc *url.URL) ([]GoUPnPClient, error) {
+		clients, err := newClients(rootDevice, loc)
+		return castToGoUPnPClients(clients), err
+	}
 }
 
 func WithGoUPnPClient(client GoUPnPClient) NewClientOpt {
