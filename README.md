@@ -10,6 +10,8 @@ Install Port Forward:
 kubectl kustomize 'https://github.com/frantjc/port-forward/config/manager?ref=v0.1.9' | kubectl apply -f-
 ```
 
+> Port Forward discovers the router with SSDP, which needs `hostNetwork`. If the multicast does not reach the router from where Port Forward runs, add the argument `--igd-url=http://192.168.0.1:5000/rootDesc.xml` with the URL of the router's UPnP device description instead (`upnpc -l` prints it as `desc:`).
+
 > Don't have MetalLB or something else to assign an IP address to the Service? Try adding the argument `--override-ip-address=192.168.0.11` to Port Forward.
 
 And give it something to do:

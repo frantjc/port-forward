@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -56,6 +57,7 @@ func NewEntrypoint() *cobra.Command {
 		enableLeaderElection bool
 		slogConfig           = new(logutil.SlogConfig)
 		overrideIPAddressS   string
+		igdURLS              string
 		cmd                  = &cobra.Command{
 			Use:           "portfwd",
 			Version:       SemVer(),
@@ -133,7 +135,16 @@ func NewEntrypoint() *cobra.Command {
 					return err
 				}
 
-				upnpClient, err := upnp.NewClient(ctx, upnp.WithAnyConnection)
+				var upnpClientOpt upnp.NewClientOpt = upnp.WithAnyConnection
+				if igdURLS != "" {
+					if igdURL, err := url.Parse(igdURLS); err != nil || !igdURL.IsAbs() {
+						return fmt.Errorf("parse IGD URL: %s", igdURLS)
+					} else {
+						upnpClientOpt = upnp.WithURL(igdURL)
+					}
+				}
+
+				upnpClient, err := upnp.NewClient(ctx, upnpClientOpt)
 				if err != nil {
 					return err
 				}
@@ -189,6 +200,9 @@ func NewEntrypoint() *cobra.Command {
 
 	cmd.Flags().StringVar(&overrideIPAddressS, "override-ip-address", "",
 		"IP address to use instead of getting it from a Service")
+
+	cmd.Flags().StringVar(&igdURLS, "igd-url", "",
+		"URL of the router's UPnP device description to use instead of discovering it via SSDP, e.g. http://192.168.0.1:5000/rootDesc.xml")
 
 	return cmd
 }
