@@ -14,6 +14,8 @@ kubectl kustomize 'https://github.com/frantjc/port-forward/config/manager?ref=v0
 
 > Don't have MetalLB or something else to assign an IP address to the Service? Try adding the argument `--override-ip-address=192.168.0.11` to Port Forward.
 
+> Port Forward rewrites the source address of its UPnP requests to the Service's IP address (SNAT), because routers that run UPnP in secure mode only let a client forward ports to itself. That needs the `NET_ADMIN` and `NET_RAW` capabilities. If your router does not run UPnP in secure mode, add the argument `--snat=false` to Port Forward and drop those capabilities. It still needs `hostNetwork` to discover the router.
+
 And give it something to do:
 
 ```sh

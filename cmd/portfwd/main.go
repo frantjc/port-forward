@@ -56,6 +56,7 @@ func NewEntrypoint() *cobra.Command {
 		webhookAddr          string
 		enableLeaderElection bool
 		slogConfig           = new(logutil.SlogConfig)
+		snat                 bool
 		overrideIPAddressS   string
 		igdURLS              string
 		cmd                  = &cobra.Command{
@@ -149,14 +150,24 @@ func NewEntrypoint() *cobra.Command {
 					return err
 				}
 
-				family := iptables.ProtocolIPv4
-				if upnpClient.GetSourceIPAddress(ctx).To4() == nil {
-					family = iptables.ProtocolIPv6
+				portForwarder := &portfwdupnp.PortForwarder{
+					Client: upnpClient,
 				}
 
-				ipt, err := iptables.New(iptables.IPFamily(family))
-				if err != nil {
-					return err
+				if snat {
+					family := iptables.ProtocolIPv4
+					if upnpClient.GetSourceIPAddress(ctx).To4() == nil {
+						family = iptables.ProtocolIPv6
+					}
+
+					ipt, err := iptables.New(iptables.IPFamily(family))
+					if err != nil {
+						return err
+					}
+
+					portForwarder.SourceIPAddressMasqer = &srcipmasqiptables.SourceIPAddressMasqer{
+						IPTables: ipt,
+					}
 				}
 
 				var svcIPAddrGtr svcip.ServiceIPAddressGetter = new(svcipdef.ServiceIPAddressGetter)
@@ -170,12 +181,7 @@ func NewEntrypoint() *cobra.Command {
 
 				if err := (&controller.ServiceReconciler{
 					ServiceIPAddressGetter: svcIPAddrGtr,
-					PortForwarder: &portfwdupnp.PortForwarder{
-						Client: upnpClient,
-						SourceIPAddressMasqer: &srcipmasqiptables.SourceIPAddressMasqer{
-							IPTables: ipt,
-						},
-					},
+					PortForwarder:          portForwarder,
 				}).SetupWithManager(mgr); err != nil {
 					return err
 				}
@@ -197,6 +203,9 @@ func NewEntrypoint() *cobra.Command {
 	cmd.Flags().StringVar(&probeAddr, "probe-addr", "127.0.0.1:8082", "Probe server bind address")
 	cmd.Flags().StringVar(&webhookAddr, "webhook-addr", ":9443", "Webhook server bind address")
 	cmd.Flags().BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager")
+
+	cmd.Flags().BoolVar(&snat, "snat", true,
+		"Source NAT UPnP requests to the Service's IP address so routers in UPnP secure mode accept them (requires NET_ADMIN)")
 
 	cmd.Flags().StringVar(&overrideIPAddressS, "override-ip-address", "",
 		"IP address to use instead of getting it from a Service")
