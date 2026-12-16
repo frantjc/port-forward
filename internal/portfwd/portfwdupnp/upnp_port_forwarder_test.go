@@ -50,14 +50,14 @@ func (f *fakeGoUPnPClient) DeletePortMappingCtx(context.Context, string, uint16,
 func TestPortForwarderWithoutSourceIPAddressMasqer(t *testing.T) {
 	goUPnPClient := &fakeGoUPnPClient{}
 
-	upnpClient, err := upnp.NewClient(context.Background(), upnp.WithGoUPnPClient(goUPnPClient))
+	upnpClient, err := upnp.NewClient(t.Context(), upnp.WithGoUPnPClient(goUPnPClient))
 	if err != nil {
 		t.Fatalf("failed to create UPnP client: %v", err)
 	}
 
 	var portForwarder portfwd.PortForwarder = &portfwdupnp.PortForwarder{Client: upnpClient}
 
-	if err := portForwarder.AddPortMapping(context.Background(), &portfwd.PortMapping{
+	if err := portForwarder.AddPortMapping(t.Context(), &portfwd.PortMapping{
 		ExternalPort:   443,
 		Protocol:       upnp.Protocol(upnp.ProtocolTCP),
 		InternalPort:   8443,

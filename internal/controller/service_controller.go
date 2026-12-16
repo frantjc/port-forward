@@ -14,7 +14,6 @@ import (
 	xslices "github.com/frantjc/x/slices"
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -64,7 +63,7 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 			if controllerutil.RemoveFinalizer(service, Finalizer) {
 				if err := r.Update(ctx, service); err != nil {
-					return ctrl.Result{Requeue: !errors.IsNotFound(err)}, nil
+					return ctrl.Result{}, client.IgnoreNotFound(err)
 				}
 			}
 
@@ -73,7 +72,7 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	)
 
 	if err := r.Get(ctx, req.NamespacedName, service); err != nil {
-		return ctrl.Result{Requeue: !errors.IsNotFound(err)}, nil
+		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
 	if !service.GetDeletionTimestamp().IsZero() {
@@ -179,7 +178,7 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	if controllerutil.AddFinalizer(service, Finalizer) {
 		if err := r.Update(ctx, service); err != nil {
-			return ctrl.Result{Requeue: !errors.IsNotFound(err)}, nil
+			return ctrl.Result{}, client.IgnoreNotFound(err)
 		}
 	}
 

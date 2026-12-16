@@ -1,0 +1,74 @@
+let gid: String! = "1001"
+let uid: String! = gid
+let group: String! = "portfwd"
+let user: String! = group
+let owner: String! = user + ":" + group
+let home: String! = "/home/" + user
+
+let registry: String! = "ghcr.io"
+
+"""
+Development tasks for port-forward: testing, building and releasing.
+Formatting, generating (see generate.go), vetting and staticcheck are the
+generators and checks of the go module that the workspace installs.
+"""
+type PortForwardDev {
+  """
+  Builds the portfwd binary.
+  """
+  binary(
+    ws: Workspace!,
+    version: String! = "v0.0.0-unknown",
+    goarch: String! = "",
+    goos: String! = "",
+  ): File! {
+    go(ws, gitignore: true).build(
+      pkg: "./cmd/portfwd",
+      ldflags: "-s -w -X main.version=" + version,
+      goos: goos,
+      goarch: goarch,
+    )
+  }
+
+  """
+  The portfwd binary in a minimal container with iptables, which source NAT
+  (--snat, on by default) needs.
+  """
+  container(ws: Workspace!, version: String! = "v0.0.0-unknown"): Container! {
+    wolfi
+      .container(packages: ["iptables"])
+      .withExec(["addgroup", "-S", "-g", gid, group])
+      .withExec(["adduser", "-S", "-G", group, "-u", uid, user])
+      .withEnvVariable("PATH", home + "/.local/bin:$PATH", expand: true)
+      .withFile(home + "/.local/bin/portfwd", binary(ws, version: version), expand: true, owner: owner, permissions: 448)
+      .withExec(["chown", "-R", owner, home])
+      .withEntrypoint(["portfwd"])
+  }
+
+  """
+  Publishes the container for the latest tag to ghcr.io, tagged with the
+  version without its leading "v" and with latest. Returns the published
+  references.
+  """
+  @cache(policy: FunctionCachePolicy.NEVER)
+  release(
+    ws: Workspace!,
+    githubToken: Secret!,
+    githubRepo: String! = "",
+  ): [String!]! {
+    let parts = githubRepo.split("/", limit: 2)
+    if (parts.length != 2) {
+      raise `expected org/repo format, got "${githubRepo}"`
+    }
+
+    let src = ws.directory(".", gitignore: true)
+    let tag = src.asGit.latest.ref.trimPrefix("refs/tags/")
+
+    let image = container(ws, version: tag)
+      .withRegistryAuth(registry, "x-access-token", githubToken)
+
+    [tag.trimPrefix("v"), "latest"].map { t =>
+      image.publish(`${registry}/${githubRepo}:${t}`)
+    }
+  }
+}

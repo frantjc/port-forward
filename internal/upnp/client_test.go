@@ -1,12 +1,12 @@
 package upnp_test
 
 import (
-	"context"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/frantjc/port-forward/internal/upnp"
@@ -45,7 +45,10 @@ const addPortMappingResponse = `<?xml version="1.0"?>
 </s:Envelope>`
 
 func TestNewClientWithURL(t *testing.T) {
-	var soapActions []string
+	var (
+		mu          sync.Mutex
+		soapActions []string
+	)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -53,7 +56,9 @@ func TestNewClientWithURL(t *testing.T) {
 			w.Header().Set("Content-Type", "text/xml")
 			_, _ = w.Write([]byte(rootDesc))
 		case "/ctl/IPConn":
+			mu.Lock()
 			soapActions = append(soapActions, r.Header.Get("SOAPACTION"))
+			mu.Unlock()
 			w.Header().Set("Content-Type", "text/xml")
 			_, _ = w.Write([]byte(addPortMappingResponse))
 		default:
@@ -67,12 +72,12 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	client, err := upnp.NewClient(context.Background(), upnp.WithURL(loc))
+	client, err := upnp.NewClient(t.Context(), upnp.WithURL(loc))
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
 
-	if err := client.AddPortMapping(context.Background(), &upnp.PortMapping{
+	if err := client.AddPortMapping(t.Context(), &upnp.PortMapping{
 		ExternalPort:   443,
 		Protocol:       upnp.Protocol(upnp.ProtocolTCP),
 		InternalPort:   443,
@@ -83,11 +88,13 @@ func TestNewClientWithURL(t *testing.T) {
 	}
 
 	expected := `"urn:schemas-upnp-org:service:WANIPConnection:1#AddPortMapping"`
+	mu.Lock()
+	defer mu.Unlock()
 	if len(soapActions) != 1 || soapActions[0] != expected {
 		t.Fatalf("expected exactly SOAP action %s, got %v", expected, soapActions)
 	}
 
-	serviceIP, err := client.GetServiceIPAddress(context.Background())
+	serviceIP, err := client.GetServiceIPAddress(t.Context())
 	if err != nil {
 		t.Fatalf("failed to get service IP address: %v", err)
 	}
@@ -96,7 +103,9 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("expected the service IP address of %s, got %v", loc, serviceIP)
 	}
 
-	if sourceIP := client.GetSourceIPAddress(context.Background()); !sourceIP.IsLoopback() {
+	if sourceIP, err := client.GetSourceIPAddress(t.Context()); err != nil {
+		t.Fatalf("failed to get source IP address: %v", err)
+	} else if !sourceIP.IsLoopback() {
 		t.Fatalf("expected a loopback source IP address to reach %s, got %v", loc, sourceIP)
 	}
 }
@@ -120,7 +129,7 @@ func TestNewClientWithURLWithoutConnectionService(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	if _, err := upnp.NewClient(context.Background(), upnp.WithURL(loc)); !errors.Is(err, upnp.ErrNoClients) {
+	if _, err := upnp.NewClient(t.Context(), upnp.WithURL(loc)); !errors.Is(err, upnp.ErrNoClients) {
 		t.Fatalf("expected %v, got %v", upnp.ErrNoClients, err)
 	}
 }
@@ -134,7 +143,7 @@ func TestNewClientWithURLUnreachable(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	if _, err := upnp.NewClient(context.Background(), upnp.WithURL(loc)); err == nil || errors.Is(err, upnp.ErrNoClients) {
+	if _, err := upnp.NewClient(t.Context(), upnp.WithURL(loc)); err == nil || errors.Is(err, upnp.ErrNoClients) {
 		t.Fatalf("expected an error getting %s, got %v", loc, err)
 	}
 }
