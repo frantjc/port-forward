@@ -1,7 +1,6 @@
 package upnp_test
 
 import (
-	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -73,12 +72,12 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	client, err := upnp.NewClient(context.Background(), upnp.WithURL(loc))
+	client, err := upnp.NewClient(t.Context(), upnp.WithURL(loc))
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
 
-	if err := client.AddPortMapping(context.Background(), &upnp.PortMapping{
+	if err := client.AddPortMapping(t.Context(), &upnp.PortMapping{
 		ExternalPort:   443,
 		Protocol:       upnp.Protocol(upnp.ProtocolTCP),
 		InternalPort:   443,
@@ -95,7 +94,7 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("expected exactly SOAP action %s, got %v", expected, soapActions)
 	}
 
-	serviceIP, err := client.GetServiceIPAddress(context.Background())
+	serviceIP, err := client.GetServiceIPAddress(t.Context())
 	if err != nil {
 		t.Fatalf("failed to get service IP address: %v", err)
 	}
@@ -104,7 +103,7 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("expected the service IP address of %s, got %v", loc, serviceIP)
 	}
 
-	if sourceIP, err := client.GetSourceIPAddress(context.Background()); err != nil {
+	if sourceIP, err := client.GetSourceIPAddress(t.Context()); err != nil {
 		t.Fatalf("failed to get source IP address: %v", err)
 	} else if !sourceIP.IsLoopback() {
 		t.Fatalf("expected a loopback source IP address to reach %s, got %v", loc, sourceIP)
@@ -130,7 +129,7 @@ func TestNewClientWithURLWithoutConnectionService(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	if _, err := upnp.NewClient(context.Background(), upnp.WithURL(loc)); !errors.Is(err, upnp.ErrNoClients) {
+	if _, err := upnp.NewClient(t.Context(), upnp.WithURL(loc)); !errors.Is(err, upnp.ErrNoClients) {
 		t.Fatalf("expected %v, got %v", upnp.ErrNoClients, err)
 	}
 }
@@ -144,7 +143,7 @@ func TestNewClientWithURLUnreachable(t *testing.T) {
 		t.Fatalf("failed to parse URL: %v", err)
 	}
 
-	if _, err := upnp.NewClient(context.Background(), upnp.WithURL(loc)); err == nil || errors.Is(err, upnp.ErrNoClients) {
+	if _, err := upnp.NewClient(t.Context(), upnp.WithURL(loc)); err == nil || errors.Is(err, upnp.ErrNoClients) {
 		t.Fatalf("expected an error getting %s, got %v", loc, err)
 	}
 }
