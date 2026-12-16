@@ -92,10 +92,10 @@ func (c *Client) GetServiceIPAddress(context.Context) (net.IP, error) {
 }
 
 // GetSourceIPAddress gets the IP address of the client.
-func (c *Client) GetSourceIPAddress(ctx context.Context) net.IP {
+func (c *Client) GetSourceIPAddress(ctx context.Context) (net.IP, error) {
 	serviceClient := c.goUPnPClient.GetServiceClient()
 	if ip := serviceClient.LocalAddr(); ip != nil {
-		return ip
+		return ip, nil
 	}
 
 	// The service was not discovered via SSDP (see WithURL), so goupnp does not
@@ -107,11 +107,11 @@ func (c *Client) GetSourceIPAddress(ctx context.Context) net.IP {
 
 	conn, err := new(net.Dialer).DialContext(ctx, "udp", net.JoinHostPort(serviceClient.Location.Hostname(), port))
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("get local address to reach UPnP service location %s: %w", serviceClient.Location, err)
 	}
 	defer conn.Close()
 
-	return conn.LocalAddr().(*net.UDPAddr).IP
+	return conn.LocalAddr().(*net.UDPAddr).IP, nil
 }
 
 type GoUPnPClient interface {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/frantjc/port-forward/internal/upnp"
@@ -45,7 +46,10 @@ const addPortMappingResponse = `<?xml version="1.0"?>
 </s:Envelope>`
 
 func TestNewClientWithURL(t *testing.T) {
-	var soapActions []string
+	var (
+		mu          sync.Mutex
+		soapActions []string
+	)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -53,7 +57,9 @@ func TestNewClientWithURL(t *testing.T) {
 			w.Header().Set("Content-Type", "text/xml")
 			_, _ = w.Write([]byte(rootDesc))
 		case "/ctl/IPConn":
+			mu.Lock()
 			soapActions = append(soapActions, r.Header.Get("SOAPACTION"))
+			mu.Unlock()
 			w.Header().Set("Content-Type", "text/xml")
 			_, _ = w.Write([]byte(addPortMappingResponse))
 		default:
@@ -83,6 +89,8 @@ func TestNewClientWithURL(t *testing.T) {
 	}
 
 	expected := `"urn:schemas-upnp-org:service:WANIPConnection:1#AddPortMapping"`
+	mu.Lock()
+	defer mu.Unlock()
 	if len(soapActions) != 1 || soapActions[0] != expected {
 		t.Fatalf("expected exactly SOAP action %s, got %v", expected, soapActions)
 	}
@@ -96,7 +104,9 @@ func TestNewClientWithURL(t *testing.T) {
 		t.Fatalf("expected the service IP address of %s, got %v", loc, serviceIP)
 	}
 
-	if sourceIP := client.GetSourceIPAddress(context.Background()); !sourceIP.IsLoopback() {
+	if sourceIP, err := client.GetSourceIPAddress(context.Background()); err != nil {
+		t.Fatalf("failed to get source IP address: %v", err)
+	} else if !sourceIP.IsLoopback() {
 		t.Fatalf("expected a loopback source IP address to reach %s, got %v", loc, sourceIP)
 	}
 }

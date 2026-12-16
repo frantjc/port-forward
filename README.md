@@ -10,11 +10,11 @@ Install Port Forward:
 kubectl kustomize 'https://github.com/frantjc/port-forward/config/manager?ref=v0.1.9' | kubectl apply -f-
 ```
 
-> Port Forward discovers the router with SSDP, which needs `hostNetwork`. If the multicast does not reach the router from where Port Forward runs, add the argument `--igd-url=http://192.168.0.1:5000/rootDesc.xml` with the URL of the router's UPnP device description instead (`upnpc -l` prints it as `desc:`).
+> Port Forward discovers the router with SSDP by default, which needs `hostNetwork`. If the multicast does not reach the router from where Port Forward runs, add the argument `--igd-url=http://192.168.0.1:5000/rootDesc.xml` with the URL of the router's UPnP device description instead (`upnpc -l` prints it as `desc:`).
 
 > Don't have MetalLB or something else to assign an IP address to the Service? Try adding the argument `--override-ip-address=192.168.0.11` to Port Forward.
 
-> Port Forward rewrites the source address of its UPnP requests to the Service's IP address (SNAT), because routers that run UPnP in secure mode only let a client forward ports to itself. That needs the `NET_ADMIN` and `NET_RAW` capabilities. If your router does not run UPnP in secure mode, add the argument `--snat=false` to Port Forward and drop those capabilities. It still needs `hostNetwork` to discover the router.
+> By default, Port Forward rewrites the source address of its UPnP requests to the Service's IP address (SNAT), because routers that run UPnP in secure mode only let a client forward ports to itself. That needs the `NET_ADMIN` and `NET_RAW` capabilities. If your router does not run UPnP in secure mode, add the argument `--snat=false` to Port Forward and drop those capabilities (if it does, port mappings fail with UPnP errors such as 606 or 718). SNAT also needs `hostNetwork`: from a Pod network, the router's reply would go to the Service's IP address instead of back to Port Forward. With both `--igd-url` and `--snat=false`, Port Forward needs neither `hostNetwork` nor the capabilities.
 
 And give it something to do:
 

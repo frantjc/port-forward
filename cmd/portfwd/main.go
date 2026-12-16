@@ -58,7 +58,7 @@ func NewEntrypoint() *cobra.Command {
 		slogConfig           = new(logutil.SlogConfig)
 		snat                 bool
 		overrideIPAddressS   string
-		igdURLS              string
+		rawIDGURL            string
 		cmd                  = &cobra.Command{
 			Use:           "portfwd",
 			Version:       SemVer(),
@@ -137,9 +137,11 @@ func NewEntrypoint() *cobra.Command {
 				}
 
 				var upnpClientOpt upnp.NewClientOpt = upnp.WithAnyConnection
-				if igdURLS != "" {
-					if igdURL, err := url.Parse(igdURLS); err != nil || !igdURL.IsAbs() {
-						return fmt.Errorf("parse IGD URL: %s", igdURLS)
+				if rawIDGURL != "" {
+					if igdURL, err := url.Parse(rawIDGURL); err != nil {
+						return fmt.Errorf("parse IGD URL %s: %w", rawIDGURL, err)
+					} else if igdURL.Scheme != "http" && igdURL.Scheme != "https" || igdURL.Host == "" {
+						return fmt.Errorf("IGD URL must be an absolute http(s) URL: %s", rawIDGURL)
 					} else {
 						upnpClientOpt = upnp.WithURL(igdURL)
 					}
@@ -155,8 +157,13 @@ func NewEntrypoint() *cobra.Command {
 				}
 
 				if snat {
+					source, err := upnpClient.GetSourceIPAddress(ctx)
+					if err != nil {
+						return err
+					}
+
 					family := iptables.ProtocolIPv4
-					if upnpClient.GetSourceIPAddress(ctx).To4() == nil {
+					if source.To4() == nil {
 						family = iptables.ProtocolIPv6
 					}
 
@@ -205,12 +212,12 @@ func NewEntrypoint() *cobra.Command {
 	cmd.Flags().BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager")
 
 	cmd.Flags().BoolVar(&snat, "snat", true,
-		"Source NAT UPnP requests to the Service's IP address so routers in UPnP secure mode accept them (requires NET_ADMIN)")
+		"Source NAT UPnP requests to the Service's IP address so routers in UPnP secure mode accept them (requires NET_ADMIN and NET_RAW)")
 
 	cmd.Flags().StringVar(&overrideIPAddressS, "override-ip-address", "",
 		"IP address to use instead of getting it from a Service")
 
-	cmd.Flags().StringVar(&igdURLS, "igd-url", "",
+	cmd.Flags().StringVar(&rawIDGURL, "igd-url", "",
 		"URL of the router's UPnP device description to use instead of discovering it via SSDP, e.g. http://192.168.0.1:5000/rootDesc.xml")
 
 	return cmd

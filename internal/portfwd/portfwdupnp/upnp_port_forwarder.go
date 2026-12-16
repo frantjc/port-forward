@@ -32,8 +32,13 @@ func (p *PortForwarder) AddPortMapping(ctx context.Context, pm *portfwd.PortMapp
 		return err
 	}
 
+	source, err := p.GetSourceIPAddress(ctx)
+	if err != nil {
+		return err
+	}
+
 	restore, err := p.MasqSourceIPAddress(ctx, &srcipmasq.Masq{
-		OriginalSource: p.GetSourceIPAddress(ctx),
+		OriginalSource: source,
 		Destination:    destination,
 		NewSource:      pm.InternalClient,
 	})

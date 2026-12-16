@@ -1,0 +1,14 @@
+name = "port-forward-dev"
+engineVersion = "v1.0.0-beta.32"
+source = ".dagger"
+
+[runtime]
+  source = "dang"
+
+[[dependencies]]
+  name = "go"
+  source = "github.com/frantjc/daggerverse/go@fc6c206a0d04a97f1a959384545b8211935df6a0"
+
+[[dependencies]]
+  name = "wolfi"
+  source = "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04"
