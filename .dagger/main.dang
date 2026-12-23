@@ -46,9 +46,19 @@ type PortForwardDev {
   }
 
   """
+  Builds the container.
+  """
+  build(ws: Workspace!): Void @check {
+    container(ws).sync
+    null
+  }
+
+  """
   Publishes the container for the latest tag to ghcr.io, tagged with the
-  version without its leading "v" and with latest. Returns the published
-  references.
+  version without its leading "v" (and without build metadata, which image
+  tags can't contain). A prerelease is tagged only with its version; any
+  other release also with its major.minor, its major and latest. Returns the
+  published references.
   """
   @cache(policy: FunctionCachePolicy.NEVER)
   release(
@@ -67,7 +77,16 @@ type PortForwardDev {
     let image = container(ws, version: tag)
       .withRegistryAuth(registry, "x-access-token", githubToken)
 
-    [tag.trimPrefix("v"), "latest"].map { t =>
+    let v = SemVer(tag)
+    # Image tags can't contain build metadata.
+    let version = v.withBuild(null).string
+    let tags = if (v.isPrerelease) {
+      [version]
+    } else {
+      [version, `${v.major}.${v.minor}`, `${v.major}`, "latest"]
+    }
+
+    tags.map { t =>
       image.publish(`${registry}/${githubRepo}:${t}`)
     }
   }

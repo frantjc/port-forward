@@ -1,6 +1,6 @@
 module github.com/frantjc/port-forward
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/coreos/go-iptables v0.8.0

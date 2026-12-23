@@ -1,6 +1,9 @@
 [modules.port-forward-dev]
-source = "."
+source = ".dagger"
 main = true
+
+[modules.dang-sdk]
+source = "dagger.io/sdk/dang"
 
 [modules.go]
 source = "github.com/frantjc/daggerverse/go@fc6c206a0d04a97f1a959384545b8211935df6a0"
@@ -21,3 +24,11 @@ gitignore = true
 
 [modules.trivy]
 source = "github.com/frantjc/daggerverse/trivy@fc6c206a0d04a97f1a959384545b8211935df6a0"
+
+[sdks.dang]
+module = "dang-sdk"
+
+[sdks.dang.scopes.".dagger"]
+is-module = true
+name = "port-forward-dev"
+clients = ["github.com/frantjc/daggerverse/go@fc6c206a0d04a97f1a959384545b8211935df6a0", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04"]
