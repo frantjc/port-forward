@@ -6,7 +6,7 @@ main = true
 source = "dagger.io/sdk/dang"
 
 [modules.go]
-source = "github.com/frantjc/daggerverse/go@fc6c206a0d04a97f1a959384545b8211935df6a0"
+source = "github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8"
 
 [modules.go.check]
 skip = ["vulncheck"]
@@ -17,13 +17,13 @@ gitignore = true
 include = ["config/rbac/**"]
 
 [modules.mise]
-source = "github.com/frantjc/daggerverse/mise@fc6c206a0d04a97f1a959384545b8211935df6a0"
+source = "github.com/frantjc/daggerverse/mise@d0e7ae08145284206d0a929c52171512abd17ca8"
 
 [modules.mise.settings]
 gitignore = true
 
 [modules.trivy]
-source = "github.com/frantjc/daggerverse/trivy@fc6c206a0d04a97f1a959384545b8211935df6a0"
+source = "github.com/frantjc/daggerverse/trivy@d0e7ae08145284206d0a929c52171512abd17ca8"
 
 [sdks.dang]
 module = "dang-sdk"
@@ -31,4 +31,4 @@ module = "dang-sdk"
 [sdks.dang.scopes.".dagger"]
 is-module = true
 name = "port-forward-dev"
-clients = ["github.com/frantjc/daggerverse/go@fc6c206a0d04a97f1a959384545b8211935df6a0", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04"]
+clients = ["github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04"]
