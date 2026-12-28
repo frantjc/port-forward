@@ -1,18 +1,13 @@
 # IDE
 .idea/
-.vscode/
-
-# make
-bin/
-
-# goreleaser
-dist/
 
 # macOS
 .DS_Store
 
+# mise
+.mise/
+
 # mkdocs
 site/
-gh-pages/
 
 .env
