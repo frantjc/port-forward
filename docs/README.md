@@ -1,11 +1,10 @@
-# port-forward docs
+# Port Forward
 
 Port Forward is a Kubernetes Controller that forwards external ports to Kubernetes Services of type LoadBalancer which have been assigned private IP addresses. It tells the router what to port forward with UPnP.
 
 - [Use](#use): installing Port Forward and giving it something to do.
 - [Annotations](#annotations): what each Service annotation does.
 - [Flags](#flags): every flag of Port Forward's manager.
-- [Developing](developing.md): running Port Forward against a local cluster.
 
 ## Use
 
@@ -41,7 +40,7 @@ spec:
 EOF
 ```
 
-> See [sample](../config/samples/service.yaml) for full list of supported annotations and their descriptions.
+> See [sample](https://github.com/frantjc/port-forward/blob/main/config/samples/service.yaml) for full list of supported annotations and their descriptions.
 
 ## Annotations
 
@@ -54,9 +53,13 @@ EOF
 | `upnp.pf.frantj.cc/remote-host` | The UPnP remote host. |
 | `upnp.pf.frantj.cc/lease-duration` | Defaults to `1h`. Port Forward renews the lease twice as often as it expires, so a lease that's too short can expire before it is renewed. |
 
-See the [sample](../config/samples/service.yaml).
+See the [sample](https://github.com/frantjc/port-forward/blob/main/config/samples/service.yaml).
 
 ## Flags
+
+These are the flags of `portfwd` in its image, and so their defaults are those of the image.
+
+<!-- portfwd --help -->
 
 ```
 Usage:
@@ -77,3 +80,5 @@ Flags:
       --version                      Version for portfwd
       --webhook-addr string          Webhook server bind address (default ":9443")
 ```
+
+<!-- /portfwd --help -->
